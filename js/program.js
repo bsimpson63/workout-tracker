@@ -54,7 +54,8 @@ export function weekLabel(week) {
   return week === 4 ? 'Deload' : `Week ${week}`;
 }
 
-// TM is rounded DOWN to the loadable increment; all set weights derive from it.
+// 1RM → TM, rounded down to the loadable increment. Only used to convert data
+// saved before the app switched to entering training maxes directly.
 export function trainingMax(oneRM, tmPercent = 90, increment = 5) {
   return Math.floor((oneRM * tmPercent) / 100 / increment + 1e-9) * increment;
 }
@@ -110,9 +111,8 @@ export function cycleSchedule(includeDeload) {
 }
 
 // Build the set list for one lift on a given week.
-export function buildLiftSets(lift, week, oneRM, opts = {}) {
-  const { tmPercent = 90, increment = 5, bar = 45, warmups = true } = opts;
-  const tm = trainingMax(oneRM, tmPercent, increment);
+export function buildLiftSets(lift, week, tm, opts = {}) {
+  const { increment = 5, bar = 45, warmups = true } = opts;
   const w = (pct) => roundWeight((tm * pct) / 100, increment, bar);
   const sets = [];
   const deload = week === 4;
@@ -131,10 +131,10 @@ export function buildLiftSets(lift, week, oneRM, opts = {}) {
   return sets.map((s) => ({ ...s, done: false, actual: null }));
 }
 
-export function buildWorkout(week, day, oneRMs, opts = {}) {
+export function buildWorkout(week, day, tms, opts = {}) {
   return DAYS[day - 1].map((lift) => ({
     lift,
-    tm: trainingMax(oneRMs[lift], opts.tmPercent ?? 90, opts.increment ?? 5),
-    sets: buildLiftSets(lift, week, oneRMs[lift], opts),
+    tm: tms[lift],
+    sets: buildLiftSets(lift, week, tms[lift], opts),
   }));
 }

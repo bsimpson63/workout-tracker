@@ -1,5 +1,5 @@
 // App state, persisted to localStorage as one JSON blob.
-import { LIFTS, buildWorkout, cycleSchedule, e1rm } from './program.js';
+import { LIFTS, buildWorkout, cycleSchedule, e1rm, trainingMax } from './program.js';
 
 const KEY = 'wt531.state';
 const VERSION = 1;
@@ -7,7 +7,6 @@ const VERSION = 1;
 export const DEFAULT_SETTINGS = {
   barWeight: 45,
   plates: [45, 35, 25, 10, 5, 2.5],
-  tmPercent: 90,
   warmups: true,
   rest: { squat: 180, bench: 150, deadlift: 180, press: 120 },
   warmupRest: 60,
@@ -42,6 +41,17 @@ function load() {
 
 function migrate(s) {
   const base = emptyState();
+  // Cycles saved before TMs were entered directly stored 1RMs; convert them.
+  const plates = s.settings?.plates || base.settings.plates;
+  const inc = Math.min(...plates) * 2;
+  for (const c of s.cycles || []) {
+    if (!c.tm && c.oneRM) {
+      c.tm = Object.fromEntries(LIFTS.map((l) => [l, trainingMax(c.oneRM[l], c.tmPercent ?? 90, inc)]));
+      delete c.oneRM;
+      delete c.tmPercent;
+    }
+  }
+  if (s.settings) delete s.settings.tmPercent;
   return {
     ...base,
     ...s,
@@ -91,7 +101,7 @@ export function currentCycle() {
   return state.cycles[state.cycles.length - 1] || null;
 }
 
-export function startCycle(oneRM, includeDeload) {
+export function startCycle(tm, includeDeload) {
   const prev = currentCycle();
   if (prev && !prev.completedAt) prev.completedAt = new Date().toISOString();
   const cycle = {
@@ -99,8 +109,7 @@ export function startCycle(oneRM, includeDeload) {
     number: (prev?.number || 0) + 1,
     startedAt: new Date().toISOString(),
     completedAt: null,
-    oneRM: { ...oneRM },
-    tmPercent: state.settings.tmPercent,
+    tm: { ...tm },
     deload: !!includeDeload,
   };
   state.cycles.push(cycle);
@@ -133,7 +142,6 @@ export function isCycleComplete(cycle = currentCycle()) {
 function buildOpts(cycle) {
   const smallest = Math.min(...state.settings.plates);
   return {
-    tmPercent: cycle.tmPercent,
     increment: smallest * 2,
     bar: state.settings.barWeight,
     warmups: state.settings.warmups,
@@ -141,7 +149,7 @@ function buildOpts(cycle) {
 }
 
 export function previewWorkout(cycle, week, day) {
-  return buildWorkout(week, day, cycle.oneRM, buildOpts(cycle));
+  return buildWorkout(week, day, cycle.tm, buildOpts(cycle));
 }
 
 export function startWorkout(cycle, week, day) {
@@ -163,7 +171,7 @@ export function startWorkout(cycle, week, day) {
     finishedAt: null,
     notes: '',
     bodyweight: null,
-    lifts: buildWorkout(week, day, cycle.oneRM, buildOpts(cycle)),
+    lifts: buildWorkout(week, day, cycle.tm, buildOpts(cycle)),
   };
   state.workouts.push(w);
   state.activeWorkoutId = w.id;

@@ -1,5 +1,5 @@
-import { liftFromName, convertBoostcamp, isBoostcampExport, oneRMForTM, estimateMaxes } from '../js/boostcamp.js';
-import { trainingMax } from '../js/program.js';
+import { liftFromName, convertBoostcamp, isBoostcampExport, estimateTMs } from '../js/boostcamp.js';
+import { buildLiftSets } from '../js/program.js';
 
 const sample = {
   type: 'workout-history',
@@ -44,14 +44,7 @@ export const tests = {
     eq(w1.status, 'done');
     eq(w1.source, 'Boostcamp');
   },
-  '1RM chosen so the rounded-down TM matches'(eq) {
-    eq(oneRMForTM(350), 390);
-    eq(oneRMForTM(245), 275); // 272.2 would floor to TM 240
-    eq(oneRMForTM(295), 330);
-    eq(oneRMForTM(130), 145);
-    eq(trainingMax(oneRMForTM(245)), 245);
-  },
-  'estimates maxes from the latest Boostcamp top sets'(eq) {
+  'estimates TMs from the latest Boostcamp top sets'(eq) {
     const mk = (date, week, day, sets) => convertBoostcamp({ ...sample, workouts: [{ date, program: '5/3/1 for Beginners', week, day,
       exercises: sets.map(([name, weight, reps]) => ({ name, sets: 8, weight, unit: 'lb', reps })) }] })[0];
     const ws = [
@@ -59,10 +52,13 @@ export const tests = {
       mk('2026-11-23', 2, 1, [['Squat (Barbell)', 315, 4], ['Bench Press (Barbell)', 220, 4]]),
       mk('2026-11-25', 2, 2, [['Deadlift (Barbell)', 265, 5], ['Overhead Press (Barbell)', 115, 4]]),
     ];
-    const est = estimateMaxes(ws);
-    eq(est.maxes, { deadlift: 330, press: 145, squat: 390, bench: 275 });
+    const est = estimateTMs(ws);
+    eq(est.tms, { deadlift: 295, press: 130, squat: 350, bench: 245 });
     eq(est.basis.squat.weight, 315);
-    eq(estimateMaxes([]), null);
+    eq(estimateTMs([]), null);
+    // The estimated TMs reproduce the week 2 top sets they came from.
+    const top = (lift) => buildLiftSets(lift, 2, est.tms[lift]).find((s) => s.amrap).weight;
+    eq(['squat', 'bench', 'deadlift', 'press'].map(top), [315, 220, 265, 115]);
   },
   'converts kg to lb'(eq) {
     eq(convertBoostcamp(sample)[1].lifts[0].sets[0].weight, 220.5);

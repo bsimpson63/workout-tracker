@@ -1,6 +1,6 @@
 // Offline support: serve the app shell from cache, refresh it in the background.
 // Bump VERSION when files are added or removed.
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = `wt531-${VERSION}`;
 const SHELL = [
   './',

@@ -4,7 +4,7 @@ import {
 } from '../js/program.js';
 
 export const tests = {
-  'training max is 90% by default'(eq) {
+  'converting an old 1RM gives a 90% TM by default'(eq) {
     eq(trainingMax(300), 270);
     eq(trainingMax(300, 85), 255);
   },
@@ -50,8 +50,7 @@ export const tests = {
     eq(cycleSchedule(false)[3], { week: 2, day: 1 });
   },
   'week 1 squat sets with warmups and FSL'(eq) {
-    // 1RM 300 → TM 270
-    const sets = buildLiftSets('squat', 1, 300);
+    const sets = buildLiftSets('squat', 1, 270);
     eq(sets.map((s) => s.kind), ['warmup', 'warmup', 'warmup', 'main', 'main', 'main', 'fsl', 'fsl', 'fsl', 'fsl', 'fsl']);
     eq(sets.filter((s) => s.kind === 'warmup').map((s) => s.weight), [110, 135, 160]);
     eq(sets.filter((s) => s.kind === 'main').map((s) => s.weight), [175, 205, 230]);
@@ -61,21 +60,21 @@ export const tests = {
     eq(sets.filter((s) => s.kind === 'fsl').every((s) => s.weight === 175 && s.reps === 5), true);
   },
   'week 3 is 5/3/1+ at 75/85/95'(eq) {
-    const main = buildLiftSets('bench', 3, 200).filter((s) => s.kind === 'main');
+    const main = buildLiftSets('bench', 3, 180).filter((s) => s.kind === 'main');
     // TM 180 → 135, 153→155, 171→170
     eq(main.map((s) => s.weight), [135, 155, 170]);
     eq(main.map((s) => s.reps), [5, 3, 1]);
   },
   'deload has no warmups, AMRAP, or FSL'(eq) {
-    const sets = buildLiftSets('press', 4, 150);
+    const sets = buildLiftSets('press', 4, 135);
     eq(sets.length, 3);
     eq(sets.some((s) => s.amrap || s.kind !== 'main'), false);
   },
   'warmups can be turned off'(eq) {
-    eq(buildLiftSets('squat', 2, 300, { warmups: false }).length, 8);
+    eq(buildLiftSets('squat', 2, 270, { warmups: false }).length, 8);
   },
   'day layout'(eq) {
-    const rms = { squat: 300, bench: 200, deadlift: 400, press: 130 };
+    const rms = { squat: 270, bench: 180, deadlift: 360, press: 115 };
     eq(buildWorkout(1, 1, rms).map((l) => l.lift), ['squat', 'bench']);
     eq(buildWorkout(1, 2, rms).map((l) => l.lift), ['deadlift', 'press']);
     eq(buildWorkout(1, 3, rms).map((l) => l.lift), ['bench', 'squat']);

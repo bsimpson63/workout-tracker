@@ -5,7 +5,7 @@ A small installable web app (PWA) for running **5/3/1 for Beginners**. No build 
 ## What it does
 
 - **Program:** 3 days a week (Squat + Bench, Deadlift + Press, Bench + Squat). 5/3/1 main sets with an AMRAP last set, then First Set Last 5×5. Optional warm-ups (40/50/60%) and an optional deload week.
-- **Weights:** computed from a training max (default 90% of 1RM) and rounded to 2 × your smallest plate. A plate breakdown shows the plates for each side of the bar.
+- **Weights:** you enter a training max (TM) per lift, like Boostcamp. Set weights are percentages of it, rounded to 2 × your smallest plate. A plate breakdown shows the plates for each side of the bar.
 - **Logging:** tap a set to complete it. AMRAP sets ask for reps. Tap a completed set to fix the reps or undo it.
 - **Rest timer:** starts after each set, with a separate duration per lift plus one for warm-ups. It beeps and vibrates when time is up. The screen stays on while a workout is open.
 - **AMRAP sets:** shows the reps needed to beat your best estimated 1RM (Epley formula). Flags e1RM PRs and rep PRs.

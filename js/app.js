@@ -1,8 +1,8 @@
-import { LIFTS, LIFT_NAMES, DAYS, weekLabel, trainingMax, roundWeight, platesPerSide, e1rm, repsToBeat } from './program.js';
+import { LIFTS, LIFT_NAMES, DAYS, weekLabel, roundWeight, platesPerSide, e1rm, repsToBeat } from './program.js';
 import * as S from './store.js';
 import { state, save } from './store.js';
 import * as T from './timer.js';
-import { isBoostcampExport, convertBoostcamp, estimateMaxes } from './boostcamp.js';
+import { isBoostcampExport, convertBoostcamp, estimateTMs } from './boostcamp.js';
 
 const $app = document.getElementById('app');
 const $timer = document.getElementById('timer');
@@ -147,8 +147,7 @@ function viewHome() {
     </div>`).join('');
 
   const tmRows = LIFTS.map((l) => `
-    <tr><td>${LIFT_NAMES[l]}</td><td class="num">${fmtW(cycle.oneRM[l])}</td>
-    <td class="num">${fmtW(trainingMax(cycle.oneRM[l], cycle.tmPercent, increment()))}</td></tr>`).join('');
+    <tr><td>${LIFT_NAMES[l]}</td><td class="num">${fmtW(cycle.tm[l])}</td></tr>`).join('');
 
   return `
     <header class="page-head"><h1>Cycle ${cycle.number}</h1><span class="muted">since ${fmtDateShort(cycle.startedAt)}</span></header>
@@ -162,10 +161,10 @@ function viewHome() {
       </label>
     </section>
     <section class="card">
-      <div class="row-between"><h3>Maxes</h3><button class="btn small ghost" data-action="toggle-edit-maxes">Edit</button></div>
-      <table class="table"><thead><tr><th>Lift</th><th class="num">1RM</th><th class="num">TM (${cycle.tmPercent}%)</th></tr></thead><tbody>${tmRows}</tbody></table>
+      <div class="row-between"><h3>Training maxes</h3><button class="btn small ghost" data-action="toggle-edit-maxes">Edit</button></div>
+      <table class="table"><tbody>${tmRows}</tbody></table>
       <div id="edit-maxes" hidden>
-        ${maxInputs(cycle.oneRM)}
+        ${maxInputs(cycle.tm)}
         <p class="muted small">Applies to workouts you haven't started yet.</p>
         <button class="btn primary block" data-action="save-maxes">Save maxes</button>
       </div>
@@ -180,7 +179,7 @@ function maxInputs(values) {
       <label for="max-${l}">${LIFT_NAMES[l]}</label>
       <div class="stepper">
         <button class="btn icon" data-action="bump-max" data-lift="${l}" data-delta="-5" aria-label="minus 5">−</button>
-        <input id="max-${l}" type="number" inputmode="decimal" step="2.5" min="0" value="${values?.[l] ?? ''}" data-max="${l}" placeholder="1RM">
+        <input id="max-${l}" type="number" inputmode="decimal" step="2.5" min="0" value="${values?.[l] ?? ''}" data-max="${l}" placeholder="TM">
         <button class="btn icon" data-action="bump-max" data-lift="${l}" data-delta="5" aria-label="plus 5">+</button>
       </div>
       <span class="muted small tm-preview" data-tm-for="${l}"></span>
@@ -197,19 +196,22 @@ function readMaxInputs() {
   return out;
 }
 
+// Under each TM input, show the resulting top sets for weeks 1–3.
 function updateTmPreviews() {
-  const pct = S.currentCycle()?.tmPercent ?? state.settings.tmPercent;
   document.querySelectorAll('[data-max]').forEach((inp) => {
     const v = parseFloat(inp.value);
     const el = document.querySelector(`[data-tm-for="${inp.dataset.max}"]`);
-    if (el) el.textContent = v > 0 ? `TM ${fmtW(trainingMax(v, pct, increment()))}` : '';
+    if (!el) return;
+    el.textContent = v > 0
+      ? 'Top sets ' + [85, 90, 95].map((p) => fmtW(roundWeight((v * p) / 100, increment(), state.settings.barWeight))).join(' / ')
+      : '';
   });
 }
 
 function viewNewCycle(firstRun) {
   const cycle = S.currentCycle();
   // With no cycle yet, fall back to maxes estimated from imported Boostcamp history.
-  const est = cycle ? null : estimateMaxes(state.workouts, state.settings.tmPercent, increment());
+  const est = cycle ? null : estimateTMs(state.workouts, increment());
   const pctFor = { 1: 85, 2: 90, 3: 95 };
   const estNote = est ? `
       <p class="small est-note">Filled in from your latest Boostcamp top sets (${LIFTS.filter((l) => est.basis[l]).map((l) => {
@@ -220,10 +222,10 @@ function viewNewCycle(firstRun) {
     <header class="page-head"><h1>${firstRun ? 'Welcome' : `Start cycle ${(cycle?.number || 0) + 1}`}</h1></header>
     <section class="card">
       ${firstRun
-        ? `<p>Enter your current 1-rep max for each lift. Training max is ${state.settings.tmPercent}% of that, rounded down to ${fmtW(increment())} lb, and all set weights are based on the training max.</p>`
-        : `<p class="muted">These are your current maxes. Change any you want to adjust before starting.</p>`}
+        ? `<p>Enter your training max (TM) for each lift. Every set weight is a percentage of it, rounded to ${fmtW(increment())} lb.</p>`
+        : `<p class="muted">These are your current training maxes. Change any you want to adjust before starting.</p>`}
       ${estNote}
-      ${maxInputs(cycle?.oneRM ?? est?.maxes)}
+      ${maxInputs(cycle?.tm ?? est?.tms)}
       <label class="switch-row">
         <span>Include deload week (week 4)</span>
         <input type="checkbox" id="new-deload">
@@ -399,7 +401,7 @@ function viewProgress() {
   const cards = LIFTS.map((lift) => {
     const hist = S.amrapHistory(lift);
     const pts = hist.map((h) => ({ date: h.date, y: Math.round(h.e1rm), label: `${fmtW(h.weight)}×${h.reps} → ${Math.round(h.e1rm)}` }));
-    const tm = state.cycles.map((c) => ({ date: c.startedAt, y: trainingMax(c.oneRM[lift], c.tmPercent, increment()) }));
+    const tm = state.cycles.map((c) => ({ date: c.startedAt, y: c.tm[lift] }));
     if (tm.length) tm.push({ date: new Date().toISOString(), y: tm.at(-1).y });
     const best = hist.reduce((b, h) => (h.e1rm > (b?.e1rm || 0) ? h : b), null);
     const recent = hist.slice(-5).reverse();
@@ -441,8 +443,6 @@ function viewSettings() {
     <section class="card">
       <h3>Program</h3>
       <label class="switch-row"><span>Warm-up sets (40/50/60%)</span><input type="checkbox" data-field="settings.warmups" ${st.warmups ? 'checked' : ''}></label>
-      <label class="field"><span>Training max % of 1RM <span class="muted small">(applies to new cycles)</span></span>
-        <input type="number" inputmode="numeric" min="50" max="100" step="1" data-field="settings.tmPercent" value="${st.tmPercent}"></label>
     </section>
     <section class="card">
       <h3>Equipment</h3>
@@ -700,16 +700,16 @@ document.addEventListener('click', async (e) => {
     }
     case 'save-maxes': {
       const vals = readMaxInputs();
-      if (!vals) return toast('Enter a 1RM for every lift.');
-      cycle.oneRM = vals;
+      if (!vals) return toast('Enter a training max for every lift.');
+      cycle.tm = vals;
       save();
       render();
-      toast('Maxes updated.');
+      toast('Training maxes updated.');
       break;
     }
     case 'create-cycle': {
       const vals = readMaxInputs();
-      if (!vals) return toast('Enter a 1RM for every lift.');
+      if (!vals) return toast('Enter a training max for every lift.');
       const active = S.activeWorkout();
       if (active && !confirm('A workout is still in progress. It will stay in the old cycle. Continue?')) return;
       S.startCycle(vals, document.getElementById('new-deload').checked);
