@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181d">
+<meta name="description" content="5/3/1 for Beginners workout tracker">
+<title>5/3/1 Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="app"></main>
+<div id="timer" hidden></div>
+<nav id="nav">
+  <a href="#/" data-tab="home"><span class="nav-ico">◉</span>Today</a>
+  <a href="#/history" data-tab="history"><span class="nav-ico">☰</span>History</a>
+  <a href="#/progress" data-tab="progress"><span class="nav-ico">↗</span>Progress</a>
+  <a href="#/settings" data-tab="settings"><span class="nav-ico">⚙</span>Settings</a>
+</nav>
+<dialog id="reps-dialog"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tests</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 16px; }
+  .pass { color: #187a2f; } .fail { color: #b3261e; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1 id="summary">Running…</h1>
+<ul id="results"></ul>
+<script type="module">
+  import { tests } from './program.test.js';
+  const ul = document.getElementById('results');
+  let passed = 0, failed = 0;
+  for (const [name, fn] of Object.entries(tests)) {
+    const li = document.createElement('li');
+    try {
+      fn((a, b) => {
+        const ja = JSON.stringify(a), jb = JSON.stringify(b);
+        if (ja !== jb) throw new Error(`expected ${jb}\n     got ${ja}`);
+      });
+      li.className = 'pass'; li.textContent = `✓ ${name}`; passed++;
+    } catch (e) {
+      li.className = 'fail'; li.textContent = `✗ ${name}\n  ${e.message}`; failed++;
+    }
+    ul.append(li);
+  }
+  document.getElementById('summary').textContent = `${passed} passed, ${failed} failed`;
+  window.testResults = { passed, failed };
+</script>
+</body>
+</html>
