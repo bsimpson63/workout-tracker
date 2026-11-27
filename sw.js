@@ -1,6 +1,6 @@
 // Offline support: serve the app shell from cache, refresh it in the background.
 // Bump VERSION when files are added or removed.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `wt531-${VERSION}`;
 const SHELL = [
   './',
@@ -10,6 +10,8 @@ const SHELL = [
   'js/program.js',
   'js/store.js',
   'js/timer.js',
+  'js/boostcamp.js',
+  'tools/boostcamp-export.js',
   'manifest.webmanifest',
   'icons/icon.svg',
   'icons/icon-192.png',

@@ -68,6 +68,15 @@ export function replaceState(next) {
   save();
 }
 
+// Add imported workouts, skipping any already present (by id). Returns count added.
+export function mergeWorkouts(list) {
+  const have = new Set(state.workouts.map((w) => w.id));
+  const fresh = list.filter((w) => !have.has(w.id));
+  state.workouts.push(...fresh);
+  save();
+  return fresh.length;
+}
+
 export function exportJSON() {
   return JSON.stringify(state, null, 2);
 }

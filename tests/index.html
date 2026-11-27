@@ -12,7 +12,9 @@
 <h1 id="summary">Running…</h1>
 <ul id="results"></ul>
 <script type="module">
-  import { tests } from './program.test.js';
+  import { tests as t1 } from './program.test.js';
+  import { tests as t2 } from './boostcamp.test.js';
+  const tests = { ...t1, ...t2 };
   const ul = document.getElementById('results');
   let passed = 0, failed = 0;
   for (const [name, fn] of Object.entries(tests)) {

@@ -12,6 +12,25 @@ A small installable web app (PWA) for running **5/3/1 for Beginners**. No build 
 - **Cycles:** the next cycle starts with the same maxes, and you can edit them first. There's no automatic progression.
 - **Other screens:** history with notes and bodyweight, per-lift e1RM charts, and JSON backup/restore plus CSV export.
 
+## Import from Boostcamp
+
+A web app can't read boostcamp.app using your login there, so the import has two steps:
+
+1. Run `tools/boostcamp-export.js` on https://www.boostcamp.app/history while logged in. Use the bookmarklet in Settings (drag it to a desktop browser's bookmarks bar) or paste the script into the browser console. It walks back through the history calendar and downloads `boostcamp-history.json`. The data goes from that page to your downloads folder and nowhere else.
+2. In the app, go to Settings → **Import Boostcamp file…**. The workouts are merged into your history; nothing is replaced, and duplicates are skipped.
+
+Boostcamp's calendar only shows each exercise's best set. For the 5/3/1 main lifts that's the AMRAP set, which is what PRs and the e1RM charts use. Warm-up and FSL sets aren't imported.
+
+## Where data is stored
+
+Everything lives in the browser's `localStorage` for this site, on this device:
+
+- Clearing **cached images and files** is safe.
+- Clearing **cookies and site data** (all sites, or this one) erases it. Uninstalling the installed app may too.
+- The app asks the browser to make its storage persistent (Settings shows whether that was granted), so the browser won't evict it to free space.
+
+Use **Export backup (JSON)** in Settings now and then. **Import backup…** restores it.
+
 ## Run locally
 
 ```bash

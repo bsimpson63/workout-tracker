@@ -2,6 +2,7 @@ import { LIFTS, LIFT_NAMES, DAYS, weekLabel, trainingMax, roundWeight, platesPer
 import * as S from './store.js';
 import { state, save } from './store.js';
 import * as T from './timer.js';
+import { isBoostcampExport, convertBoostcamp } from './boostcamp.js';
 
 const $app = document.getElementById('app');
 const $timer = document.getElementById('timer');
@@ -89,6 +90,7 @@ function render() {
   updateWakeLock();
   updateElapsed();
   updateTmPreviews();
+  if (r.name === 'settings') setupBookmarklet();
 }
 
 function viewHome() {
@@ -264,7 +266,7 @@ function liftCard(w, l, li) {
     <section class="card lift">
       <div class="row-between">
         <h2>${LIFT_NAMES[l.lift]}</h2>
-        <span class="muted small">TM ${fmtW(l.tm)} · rest ${fmtSecs(rest)}</span>
+        <span class="muted small">${l.tm != null ? `TM ${fmtW(l.tm)} · rest ${fmtSecs(rest)}` : 'best set only'}</span>
       </div>
       ${body}
     </section>`;
@@ -294,7 +296,7 @@ function setRow(w, l, li, s, si, isNext, editable) {
     <div class="set ${s.done ? 'is-done' : ''} ${isNext ? 'is-next' : ''} ${s.amrap ? 'is-amrap' : ''}">
       <div class="set-main">
         <div class="set-weight"><span class="w">${fmtW(s.weight)}</span><span class="unit">lb</span> <span class="x">× ${s.reps}${s.amrap ? '+' : ''}</span></div>
-        <div class="set-sub muted small">${s.pct}% · ${platesText(s.weight)}</div>
+        <div class="set-sub muted small">${s.pct != null ? `${s.pct}% · ` : ''}${platesText(s.weight)}</div>
         ${extra}
       </div>
       ${btn}
@@ -318,7 +320,7 @@ function viewWorkout(w) {
     <header class="page-head">
       <a class="back" href="${isActive ? '#/' : '#/history'}">‹</a>
       <h1>${weekLabel(w.week)} · Day ${w.day}</h1>
-      ${isActive ? `<span class="muted" data-elapsed="${w.startedAt}"></span>` : `<span class="muted">Cycle ${w.cycleNumber}</span>`}
+      ${isActive ? `<span class="muted" data-elapsed="${w.startedAt}"></span>` : `<span class="muted">${w.source ? `From ${esc(w.source)}` : `Cycle ${w.cycleNumber}`}</span>`}
     </header>
     ${summary}
     ${w.lifts.map((l, li) => liftCard(w, l, li)).join('')}
@@ -350,7 +352,7 @@ function viewHistory() {
       }));
       return `
         <a class="card history-item" href="#/workout/${w.id}">
-          <div class="row-between"><strong>${fmtDate(w.finishedAt)}</strong><span class="muted small">C${w.cycleNumber} · ${weekLabel(w.week)} · D${w.day}</span></div>
+          <div class="row-between"><strong>${fmtDate(w.finishedAt)}</strong><span class="muted small">${w.source ? esc(w.source) : `C${w.cycleNumber}`} · ${weekLabel(w.week)} · D${w.day}</span></div>
           <div class="muted small">${amraps.length ? esc(amraps.join(' · ')) : dayLifts(w.day)}${hasPR ? ' 🏆' : ''}${w.bodyweight ? ` · BW ${fmtW(w.bodyweight)}` : ''}</div>
           ${w.notes ? `<div class="small note">${esc(w.notes)}</div>` : ''}
         </a>`;
@@ -441,6 +443,17 @@ function viewSettings() {
         <div class="chips">${PLATE_OPTIONS.map((p) => `<label class="chip"><input type="checkbox" data-plate="${p}" ${st.plates.includes(p) ? 'checked' : ''}><span>${p}</span></label>`).join('')}</div>
         <span class="muted small">Weights round to ${fmtW(increment())} lb (2 × smallest plate).</span>
       </div>
+    </section>
+    <section class="card">
+      <h3>Import from Boostcamp</h3>
+      <p class="muted small">Copies the best set of each squat, bench, deadlift and press from your Boostcamp history (that's your AMRAP set) so PRs and charts include it. Works from a desktop browser:</p>
+      <ol class="small steps">
+        <li>Drag this button to your bookmarks bar: <a class="btn small bookmarklet" id="bc-bookmarklet" href="#" title="Drag me to your bookmarks bar">531 Boostcamp export</a>
+          <br><span class="muted">or <button class="linklike" data-action="copy-bc-script">copy the script</button> and paste it into the browser console.</span></li>
+        <li>Log in at <a href="https://www.boostcamp.app/history" target="_blank" rel="noopener">boostcamp.app/history</a> and click the bookmark. It walks back through the calendar and downloads <code>boostcamp-history.json</code>.</li>
+        <li>Get that file to this device and import it here. It's added to your history; nothing is replaced, and re-importing skips duplicates.</li>
+      </ol>
+      <button class="btn ghost block" data-action="import-json">Import Boostcamp file…</button>
     </section>
     <section class="card">
       <h3>Data</h3>
@@ -712,6 +725,15 @@ document.addEventListener('click', async (e) => {
     case 'export-csv':
       download(`531-sets-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(), 'text/csv');
       break;
+    case 'copy-bc-script':
+      try {
+        bcScript = bcScript || await (await fetch('tools/boostcamp-export.js')).text();
+        await navigator.clipboard.writeText(bcScript);
+        toast('Script copied. Paste it into the console on boostcamp.app/history.');
+      } catch {
+        toast('Could not copy the script.');
+      }
+      break;
     case 'import-json':
       document.getElementById('import-file').click();
       break;
@@ -776,7 +798,7 @@ function toCSV() {
     for (const l of w.lifts) {
       l.sets.forEach((s, i) => {
         if (!s.done) return;
-        rows.push([w.finishedAt.slice(0, 10), w.cycleNumber, w.week, w.day, l.lift, s.kind, i + 1, s.weight, s.reps, s.amrap ? 1 : 0, s.actual,
+        rows.push([w.finishedAt.slice(0, 10), w.source || w.cycleNumber, w.week, w.day, l.lift, s.kind, i + 1, s.weight, s.reps, s.amrap ? 1 : 0, s.actual,
           s.amrap ? Math.round(e1rm(s.weight, s.actual)) : '', w.bodyweight ?? '', w.notes || '']);
       });
     }
@@ -788,6 +810,7 @@ async function importFile(file) {
   if (!file) return;
   try {
     const data = JSON.parse(await file.text());
+    if (isBoostcampExport(data)) return importBoostcamp(data);
     if (!Array.isArray(data.cycles) || !Array.isArray(data.workouts)) throw new Error('Not a 5/3/1 Tracker backup');
     if (!confirm(`Replace all data on this device with this backup (${data.cycles.length} cycles, ${data.workouts.length} workouts)?`)) return;
     T.stopTimer();
@@ -797,6 +820,34 @@ async function importFile(file) {
   } catch (err) {
     alert(`Import failed: ${err.message}`);
   }
+}
+
+function importBoostcamp(data) {
+  const list = convertBoostcamp(data);
+  if (!list.length) throw new Error('No 5/3/1 workouts with squat, bench, deadlift or press found in this file');
+  const have = new Set(state.workouts.map((w) => w.id));
+  const fresh = list.filter((w) => !have.has(w.id));
+  if (!fresh.length) return toast('Already imported: nothing new in this file.');
+  const first = fmtDate(fresh[0].finishedAt), last = fmtDate(fresh.at(-1).finishedAt);
+  if (!confirm(`Add ${fresh.length} Boostcamp workouts (${first} – ${last}) to your history?`)) return;
+  const n = S.mergeWorkouts(fresh);
+  toast(`Imported ${n} workouts from Boostcamp.`);
+  go('#/history');
+}
+
+// Load the exporter source into the bookmarklet link and copy button.
+let bcScript = null;
+async function setupBookmarklet() {
+  const a = document.getElementById('bc-bookmarklet');
+  if (!a) return;
+  try {
+    bcScript = bcScript || await (await fetch('tools/boostcamp-export.js')).text();
+    a.href = `javascript:${encodeURIComponent(`(()=>{${bcScript}\n})()`)}`;
+  } catch {
+    a.removeAttribute('href');
+    a.title = 'Unavailable offline';
+  }
+  a.addEventListener('click', (e) => { e.preventDefault(); toast('Drag this to your bookmarks bar, then click it on boostcamp.app/history.'); });
 }
 
 async function showPersistStatus() {
