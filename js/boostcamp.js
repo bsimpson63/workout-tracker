@@ -19,6 +19,35 @@ export function isBoostcampExport(data) {
 
 const toLb = (w, unit) => (unit === 'kg' ? Math.round((w * 2.20462) * 2) / 2 : w);
 
+const TOP_PCT = { 1: 85, 2: 90, 3: 95 };
+
+// Smallest 1RM (multiple of `increment`) whose rounded-down TM equals `tm`.
+export function oneRMForTM(tm, tmPercent = 90, increment = 5) {
+  let rm = Math.ceil((tm * 100) / tmPercent / increment - 1e-9) * increment;
+  while (Math.floor((rm * tmPercent) / 100 / increment + 1e-9) * increment < tm) rm += increment;
+  return rm;
+}
+
+// Estimate each lift's 1RM from its most recent imported top set: the top set
+// is a known % of the training max (85/90/95 by week), so TM ≈ weight / pct.
+// Returns { maxes: {lift: 1RM}, basis: {lift: {date, week, weight}} } or null.
+export function estimateMaxes(workouts, tmPercent = 90, increment = 5) {
+  const maxes = {}, basis = {};
+  const sorted = workouts.filter((w) => w.source === 'Boostcamp' && TOP_PCT[w.week])
+    .sort((a, b) => (a.finishedAt < b.finishedAt ? 1 : -1));
+  for (const w of sorted) {
+    for (const l of w.lifts) {
+      if (maxes[l.lift]) continue;
+      const s = l.sets.find((x) => x.amrap && x.weight > 0);
+      if (!s) continue;
+      const tm = Math.round((s.weight * 100) / TOP_PCT[w.week] / increment) * increment;
+      maxes[l.lift] = oneRMForTM(tm, tmPercent, increment);
+      basis[l.lift] = { date: w.finishedAt, week: w.week, weight: s.weight };
+    }
+  }
+  return Object.keys(maxes).length ? { maxes, basis } : null;
+}
+
 export function convertBoostcamp(data) {
   const out = [];
   for (const w of data.workouts) {

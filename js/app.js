@@ -2,7 +2,7 @@ import { LIFTS, LIFT_NAMES, DAYS, weekLabel, trainingMax, roundWeight, platesPer
 import * as S from './store.js';
 import { state, save } from './store.js';
 import * as T from './timer.js';
-import { isBoostcampExport, convertBoostcamp } from './boostcamp.js';
+import { isBoostcampExport, convertBoostcamp, estimateMaxes } from './boostcamp.js';
 
 const $app = document.getElementById('app');
 const $timer = document.getElementById('timer');
@@ -208,13 +208,22 @@ function updateTmPreviews() {
 
 function viewNewCycle(firstRun) {
   const cycle = S.currentCycle();
+  // With no cycle yet, fall back to maxes estimated from imported Boostcamp history.
+  const est = cycle ? null : estimateMaxes(state.workouts, state.settings.tmPercent, increment());
+  const pctFor = { 1: 85, 2: 90, 3: 95 };
+  const estNote = est ? `
+      <p class="small est-note">Filled in from your latest Boostcamp top sets (${LIFTS.filter((l) => est.basis[l]).map((l) => {
+        const b = est.basis[l];
+        return `${LIFT_NAMES[l]} ${fmtW(b.weight)} at ${pctFor[b.week]}% on ${fmtDateShort(b.date)}`;
+      }).join('; ')}). Check them before starting.</p>` : '';
   return `
     <header class="page-head"><h1>${firstRun ? 'Welcome' : `Start cycle ${(cycle?.number || 0) + 1}`}</h1></header>
     <section class="card">
       ${firstRun
         ? `<p>Enter your current 1-rep max for each lift. Training max is ${state.settings.tmPercent}% of that, rounded down to ${fmtW(increment())} lb, and all set weights are based on the training max.</p>`
         : `<p class="muted">These are your current maxes. Change any you want to adjust before starting.</p>`}
-      ${maxInputs(cycle?.oneRM)}
+      ${estNote}
+      ${maxInputs(cycle?.oneRM ?? est?.maxes)}
       <label class="switch-row">
         <span>Include deload week (week 4)</span>
         <input type="checkbox" id="new-deload">
@@ -832,7 +841,7 @@ function importBoostcamp(data) {
   if (!confirm(`Add ${fresh.length} Boostcamp workouts (${first} – ${last}) to your history?`)) return;
   const n = S.mergeWorkouts(fresh);
   toast(`Imported ${n} workouts from Boostcamp.`);
-  go('#/history');
+  go(S.currentCycle() ? '#/history' : '#/');
 }
 
 // Load the exporter source into the bookmarklet link and copy button.

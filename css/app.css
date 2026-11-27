@@ -245,3 +245,4 @@ dialog h2 { margin-bottom: 4px; }
 .bookmarklet { cursor: grab; border-style: dashed; margin: 4px 0; }
 .linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 code { font-size: .9em; background: var(--chip); padding: 1px 4px; border-radius: 4px; }
+.est-note { background: var(--accent-soft); border-radius: 8px; padding: 8px 10px; }

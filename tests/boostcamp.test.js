@@ -1,4 +1,5 @@
-import { liftFromName, convertBoostcamp, isBoostcampExport } from '../js/boostcamp.js';
+import { liftFromName, convertBoostcamp, isBoostcampExport, oneRMForTM, estimateMaxes } from '../js/boostcamp.js';
+import { trainingMax } from '../js/program.js';
 
 const sample = {
   type: 'workout-history',
@@ -42,6 +43,26 @@ export const tests = {
     eq(w3.lifts[1].sets[0].reps, 1);
     eq(w1.status, 'done');
     eq(w1.source, 'Boostcamp');
+  },
+  '1RM chosen so the rounded-down TM matches'(eq) {
+    eq(oneRMForTM(350), 390);
+    eq(oneRMForTM(245), 275); // 272.2 would floor to TM 240
+    eq(oneRMForTM(295), 330);
+    eq(oneRMForTM(130), 145);
+    eq(trainingMax(oneRMForTM(245)), 245);
+  },
+  'estimates maxes from the latest Boostcamp top sets'(eq) {
+    const mk = (date, week, day, sets) => convertBoostcamp({ ...sample, workouts: [{ date, program: '5/3/1 for Beginners', week, day,
+      exercises: sets.map(([name, weight, reps]) => ({ name, sets: 8, weight, unit: 'lb', reps })) }] })[0];
+    const ws = [
+      mk('2026-11-13', 3, 3, [['Bench Press (Barbell)', 230, 2], ['Squat (Barbell)', 335, 1]]),
+      mk('2026-11-23', 2, 1, [['Squat (Barbell)', 315, 4], ['Bench Press (Barbell)', 220, 4]]),
+      mk('2026-11-25', 2, 2, [['Deadlift (Barbell)', 265, 5], ['Overhead Press (Barbell)', 115, 4]]),
+    ];
+    const est = estimateMaxes(ws);
+    eq(est.maxes, { deadlift: 330, press: 145, squat: 390, bench: 275 });
+    eq(est.basis.squat.weight, 315);
+    eq(estimateMaxes([]), null);
   },
   'converts kg to lb'(eq) {
     eq(convertBoostcamp(sample)[1].lifts[0].sets[0].weight, 220.5);
