@@ -82,14 +82,19 @@
   const workouts = [...byKey.values()].filter((w) => w.exercises.length).sort((a, b) => (a.date < b.date ? -1 : 1));
   const data = { type: 'workout-history', source: 'Boostcamp', exportedAt: new Date().toISOString(), workouts };
 
-  box.remove();
-  if (opts.returnOnly) return data;
-  if (!workouts.length) fail('no workouts found.');
+  if (opts.returnOnly) { box.remove(); return data; }
+  if (!workouts.length) { box.remove(); fail('no workouts found.'); }
+
+  // Browsers (Safari especially) only allow a download right after a click,
+  // and walking the calendar takes a while, so finish with a button.
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: 'boostcamp-history.json' });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  alert(`Exported ${workouts.length} workouts (${workouts[0].date} to ${workouts.at(-1).date}).\nImport boostcamp-history.json in 5/3/1 Tracker → Settings.`);
+  box.textContent = `Found ${workouts.length} workouts (${workouts[0].date} to ${workouts.at(-1).date}). `;
+  const btn = Object.assign(document.createElement('a'), { href: url, download: 'boostcamp-history.json', textContent: 'Download file' });
+  btn.style.cssText = 'display:inline-block;margin-left:8px;background:#fff;color:#e8590c;padding:6px 12px;border-radius:8px;text-decoration:none;cursor:pointer';
+  const close = Object.assign(document.createElement('a'), { href: '#', textContent: '✕' });
+  close.style.cssText = 'margin-left:12px;color:#fff;text-decoration:none';
+  close.onclick = (e) => { e.preventDefault(); box.remove(); URL.revokeObjectURL(url); };
+  btn.onclick = () => { setTimeout(() => { box.firstChild.textContent = 'Saved boostcamp-history.json to your Downloads folder. '; }, 100); };
+  box.append(btn, close);
   return data;
 })();
