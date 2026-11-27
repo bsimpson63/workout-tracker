@@ -146,7 +146,7 @@ function viewHome() {
 
   const tmRows = LIFTS.map((l) => `
     <tr><td>${LIFT_NAMES[l]}</td><td class="num">${fmtW(cycle.oneRM[l])}</td>
-    <td class="num">${fmtW(trainingMax(cycle.oneRM[l], cycle.tmPercent).toFixed(1))}</td></tr>`).join('');
+    <td class="num">${fmtW(trainingMax(cycle.oneRM[l], cycle.tmPercent, increment()))}</td></tr>`).join('');
 
   return `
     <header class="page-head"><h1>Cycle ${cycle.number}</h1><span class="muted">since ${fmtDateShort(cycle.startedAt)}</span></header>
@@ -200,7 +200,7 @@ function updateTmPreviews() {
   document.querySelectorAll('[data-max]').forEach((inp) => {
     const v = parseFloat(inp.value);
     const el = document.querySelector(`[data-tm-for="${inp.dataset.max}"]`);
-    if (el) el.textContent = v > 0 ? `TM ${fmtW(trainingMax(v, pct).toFixed(1))}` : '';
+    if (el) el.textContent = v > 0 ? `TM ${fmtW(trainingMax(v, pct, increment()))}` : '';
   });
 }
 
@@ -210,7 +210,7 @@ function viewNewCycle(firstRun) {
     <header class="page-head"><h1>${firstRun ? 'Welcome' : `Start cycle ${(cycle?.number || 0) + 1}`}</h1></header>
     <section class="card">
       ${firstRun
-        ? `<p>Enter your current 1-rep max for each lift. Training max is ${state.settings.tmPercent}% of that, and all set weights are based on the training max.</p>`
+        ? `<p>Enter your current 1-rep max for each lift. Training max is ${state.settings.tmPercent}% of that, rounded down to ${fmtW(increment())} lb, and all set weights are based on the training max.</p>`
         : `<p class="muted">These are your current maxes. Change any you want to adjust before starting.</p>`}
       ${maxInputs(cycle?.oneRM)}
       <label class="switch-row">
@@ -388,7 +388,7 @@ function viewProgress() {
   const cards = LIFTS.map((lift) => {
     const hist = S.amrapHistory(lift);
     const pts = hist.map((h) => ({ date: h.date, y: Math.round(h.e1rm), label: `${fmtW(h.weight)}×${h.reps} → ${Math.round(h.e1rm)}` }));
-    const tm = state.cycles.map((c) => ({ date: c.startedAt, y: trainingMax(c.oneRM[lift], c.tmPercent) }));
+    const tm = state.cycles.map((c) => ({ date: c.startedAt, y: trainingMax(c.oneRM[lift], c.tmPercent, increment()) }));
     if (tm.length) tm.push({ date: new Date().toISOString(), y: tm.at(-1).y });
     const best = hist.reduce((b, h) => (h.e1rm > (b?.e1rm || 0) ? h : b), null);
     const recent = hist.slice(-5).reverse();

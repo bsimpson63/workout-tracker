@@ -8,6 +8,13 @@ export const tests = {
     eq(trainingMax(300), 270);
     eq(trainingMax(300, 85), 255);
   },
+  'training max rounds down to the increment'(eq) {
+    eq(trainingMax(315), 280); // 283.5
+    eq(trainingMax(230), 205); // 207
+    eq(trainingMax(145), 130); // 130.5
+    eq(trainingMax(145, 90, 2.5), 130);
+    eq(trainingMax(150, 90, 2.5), 135);
+  },
   'rounds to nearest 5 and never below the bar'(eq) {
     eq(roundWeight(172.4), 170);
     eq(roundWeight(172.5), 175);
